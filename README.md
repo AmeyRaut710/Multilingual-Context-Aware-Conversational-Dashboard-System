@@ -6,7 +6,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.2-3178c6.svg)](https://www.typescriptlang.org/)
 [![TailwindCSS](https://img.shields.io/badge/TailwindCSS-3.4-38bdf8.svg)](https://tailwindcss.com/)
 [![Plotly](https://img.shields.io/badge/Plotly.js-2.35.2-3f4f75.svg)](https://plotly.com/javascript/)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE
+
 
 ## 🌐 Live Demo
 
@@ -274,5 +274,5 @@ Click **Export** in the top navigation bar to select:
 ---
 
 ## 📄 License
-This project is developed for educational and research purposes as a B.Tech Computer Science Engineering Major Project. MIT License.
+This project is developed for educational and research purposes as a B.Tech Computer Science Engineering Major Project. 
 
