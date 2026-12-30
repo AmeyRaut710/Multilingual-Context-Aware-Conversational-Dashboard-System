@@ -6,7 +6,13 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.2-3178c6.svg)](https://www.typescriptlang.org/)
 [![TailwindCSS](https://img.shields.io/badge/TailwindCSS-3.4-38bdf8.svg)](https://tailwindcss.com/)
 [![Plotly](https://img.shields.io/badge/Plotly.js-2.35.2-3f4f75.svg)](https://plotly.com/javascript/)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE
+
+## 🌐 Live Demo
+
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Launch_App-46E3B7?style=for-the-badge&logo=render&logoColor=black)](https://multilingual-context-aware-jdxc.onrender.com)
+
+> **Direct Link:** [multilingual-context-aware-jdxc.onrender.com](https://multilingual-context-aware-jdxc.onrender.com)
 
 A state-of-the-art Business Intelligence (BI) and data analytics system that enables users to create, modify, filter, and export interactive dashboards using natural language voice and text commands in **English**, **Hindi (हिन्दी / Hinglish)**, **Marathi (मराठी / Marathi-English)**, and **code-mixed** dialects.
 
