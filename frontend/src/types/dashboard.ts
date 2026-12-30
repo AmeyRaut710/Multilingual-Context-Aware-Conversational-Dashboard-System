@@ -32,12 +32,15 @@ export interface ChartConfig {
   top_n?: number;
   sort_order?: string;
   time_group?: string;
+  orientation?: string;
   filter_conditions?: any[];
   plotly_spec: {
     data?: any[];
     layout?: any;
   };
   width?: 'half' | 'full';
+  height?: number;
+  layout_options?: Record<string, any>;
   created_at?: string;
 }
 
@@ -79,10 +82,13 @@ export interface DashboardState {
   filters: FilterItem[];
   selected_chart_id?: string;
   last_modified_chart_id?: string;
+  pending_clarification?: ClarificationQuestion | null;
   command_history: {
     user_command: string;
     system_response: string;
     intent: string;
+    source?: string;
+    detected_language?: string;
     affected_id?: string;
   }[];
 }
@@ -91,36 +97,52 @@ export interface CommandResponse {
   success: boolean;
   detected_language: string;
   intent: string;
+  normalized_command?: string;
   message: string;
+  tts_summary?: string;
+  source?: string;
   entities: Record<string, any>;
   requires_clarification: boolean;
   clarification?: ClarificationQuestion;
   updated_state?: DashboardState;
   error_details?: string;
+  timings_ms?: Record<string, number>;
 }
 
-export interface DataTableParams {
-  session_id: string;
-  page?: number;
-  page_size?: number; // 25, 50, 100, 250
-  search?: string;
-  sort_by?: string;
-  sort_order?: 'asc' | 'desc';
-  column_filters?: Record<string, string>;
+export interface VoiceDiagnostics {
+  request_id: string;
+  audio_size_bytes: number;
+  mime_type: string;
+  audio_duration_ms?: number | null;
+  asr_provider: string;
+  model: string;
+  gemini_called: boolean;
+  gemini_status?: number | null;
+  detected_language?: string | null;
+  raw_transcript: string;
+  normalized_transcript?: string | null;
+  transcription_latency_ms?: number;
+  fallback_used: boolean;
+  fallback_reason?: string | null;
+  primary_error?: string | null;
+  intent?: string | null;
+  extracted_columns?: string[];
 }
 
-export interface DataTableResponse {
-  success: boolean;
-  total_rows: number;
-  total_columns: number;
-  filtered_rows: number;
-  total_pages: number;
-  current_page: number;
-  page_size: number;
-  start_row: number;
-  end_row: number;
-  columns: string[];
-  columns_meta: ColumnMeta[];
-  rows: Record<string, any>[];
+export interface SpeechStatusResponse {
+  available: boolean;
+  gemini_configured?: boolean;
+  gemini_model?: string | null;
+  primary_engine?: string;
+  fallback_engine?: string | null;
+  model_cached?: boolean;
+  ready_offline?: boolean;
+  ready_server_asr?: boolean;
+  engine: 'gemini' | 'faster-whisper' | 'web-speech-api-fallback' | string;
+  model_size?: string;
+  model_loaded?: boolean;
+  browser_fallback: boolean;
+  supported_languages: string[];
+  message: string;
 }
 

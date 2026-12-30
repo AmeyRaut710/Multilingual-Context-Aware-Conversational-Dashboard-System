@@ -15,29 +15,35 @@ class VisualizationService:
         return {
             "title": {
                 "text": title,
-                "font": {"family": "Inter, system-ui, sans-serif", "size": 16, "color": "#1e293b"},
-                "x": 0.05,
-                "xanchor": "left"
+                "font": {"family": "Inter, system-ui, sans-serif", "size": 15, "color": "#1e293b"},
+                "x": 0.02,
+                "xanchor": "left",
+                "y": 0.96,
+                "yanchor": "top",
+                "automargin": True,
+                "pad": {"b": 10},
             },
             "paper_bgcolor": "rgba(0,0,0,0)",
             "plot_bgcolor": "rgba(0,0,0,0)",
             "autosize": True,
-            "margin": {"l": 50, "r": 30, "t": 60, "b": 50},
+            "margin": {"l": 55, "r": 28, "t": 68, "b": 60},
             "xaxis": {
-                "title": {"text": x_title, "font": {"size": 12, "color": "#64748b"}},
+                "title": {"text": x_title, "font": {"size": 12, "color": "#64748b"}, "standoff": 10},
                 "gridcolor": "#f1f5f9",
                 "zerolinecolor": "#e2e8f0",
-                "tickfont": {"size": 11, "color": "#64748b"}
+                "tickfont": {"size": 11, "color": "#64748b"},
+                "automargin": True,
             },
             "yaxis": {
-                "title": {"text": y_title, "font": {"size": 12, "color": "#64748b"}},
+                "title": {"text": y_title, "font": {"size": 12, "color": "#64748b"}, "standoff": 10},
                 "gridcolor": "#f1f5f9",
                 "zerolinecolor": "#e2e8f0",
-                "tickfont": {"size": 11, "color": "#64748b"}
+                "tickfont": {"size": 11, "color": "#64748b"},
+                "automargin": True,
             },
             "hoverlabel": {
                 "bgcolor": "#1e293b",
-                "font": {"family": "Inter, sans-serif", "color": "#ffffff"}
+                "font": {"family": "Inter, system-ui, sans-serif", "color": "#ffffff"}
             },
             "legend": {
                 "orientation": "h",
@@ -50,6 +56,128 @@ class VisualizationService:
         }
 
     @classmethod
+    def _apply_layout_options(
+        cls,
+        spec: Dict[str, Any],
+        chart_type: str,
+        layout_options: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Applies automatic and user-requested overlap/spacing layout adjustments."""
+        layout = spec.setdefault("layout", {})
+        xaxis = layout.setdefault("xaxis", {})
+        yaxis = layout.setdefault("yaxis", {})
+        margin = layout.setdefault("margin", {"l": 55, "r": 28, "t": 68, "b": 60})
+        opts = layout_options or {}
+
+        xaxis.setdefault("automargin", True)
+        yaxis.setdefault("automargin", True)
+
+        # Inspect categorical x-axis labels for automatic overlap prevention
+        x_labels: List[str] = []
+        if spec.get("data") and chart_type in ["bar", "line", "area", "stacked_bar", "grouped_bar"]:
+            first_x = spec["data"][0].get("x")
+            if isinstance(first_x, list):
+                x_labels = [str(v) for v in first_x]
+
+        max_label_len = max((len(lbl) for lbl in x_labels), default=0)
+        needs_rotation = opts.get("rotate_labels") or opts.get("fix_label_overlap") or (
+            len(x_labels) > 6 or max_label_len > 11
+        )
+
+        if needs_rotation and chart_type in ["bar", "line", "area", "stacked_bar", "grouped_bar"]:
+            xaxis["tickangle"] = opts.get("tickangle", -40)
+            margin["b"] = max(margin.get("b", 60), 85)
+
+        if (opts.get("fix_label_overlap") or opts.get("truncate_labels")) and x_labels:
+            if max_label_len > 18:
+                ticktext = [lbl if len(lbl) <= 18 else f"{lbl[:15]}..." for lbl in x_labels]
+                xaxis["tickmode"] = "array"
+                xaxis["tickvals"] = x_labels
+                xaxis["ticktext"] = ticktext
+            if len(x_labels) > 15:
+                xaxis["nticks"] = min(15, len(x_labels))
+
+        if opts.get("fix_title_overlap"):
+            margin["t"] = max(margin.get("t", 68), 82)
+            if "title" in layout and isinstance(layout["title"], dict):
+                layout["title"]["y"] = 0.97
+                layout["title"]["pad"] = {"b": 16}
+
+        if opts.get("adjust_spacing"):
+            margin["l"] = max(margin.get("l", 55), 70)
+            margin["r"] = max(margin.get("r", 28), 38)
+            margin["t"] = max(margin.get("t", 68), 80)
+            margin["b"] = max(margin.get("b", 60), 90)
+            layout["bargap"] = 0.28
+
+        if opts.get("height"):
+            layout["height"] = int(opts["height"])
+
+        # Legend visibility & position
+        if "show_legend" in opts:
+            layout["showlegend"] = bool(opts["show_legend"])
+        if opts.get("legend_position"):
+            pos = str(opts["legend_position"]).lower()
+            layout["showlegend"] = True
+            if pos == "bottom":
+                layout["legend"] = {"orientation": "h", "yanchor": "top", "y": -0.22, "xanchor": "center", "x": 0.5}
+                margin["b"] = max(margin.get("b", 60), 95)
+            elif pos == "right":
+                layout["legend"] = {"orientation": "v", "yanchor": "top", "y": 1, "xanchor": "left", "x": 1.02}
+            elif pos == "left":
+                layout["legend"] = {"orientation": "v", "yanchor": "top", "y": 1, "xanchor": "right", "x": -0.15}
+            else:
+                layout["legend"] = {"orientation": "h", "yanchor": "bottom", "y": 1.02, "xanchor": "right", "x": 1}
+
+        # Title alignment
+        if opts.get("title_align") and isinstance(layout.get("title"), dict):
+            align = str(opts["title_align"]).lower()
+            if align == "center":
+                layout["title"]["x"] = 0.5
+                layout["title"]["xanchor"] = "center"
+            elif align == "right":
+                layout["title"]["x"] = 0.98
+                layout["title"]["xanchor"] = "right"
+            else:
+                layout["title"]["x"] = 0.02
+                layout["title"]["xanchor"] = "left"
+
+        # Axis label visibility
+        if "show_axis_labels" in opts:
+            vis = bool(opts["show_axis_labels"])
+            xaxis["showticklabels"] = vis
+            yaxis["showticklabels"] = vis
+
+        # Data labels & trace color overrides
+        if "show_data_labels" in opts or opts.get("color"):
+            for tr in spec.get("data") or []:
+                if "show_data_labels" in opts:
+                    show_dl = bool(opts["show_data_labels"])
+                    if tr.get("type") == "pie":
+                        tr["textinfo"] = "label+value+percent" if show_dl else "none"
+                    elif tr.get("type") == "bar":
+                        if show_dl:
+                            vals_key = "x" if tr.get("orientation") == "h" else "y"
+                            tr["text"] = tr.get(vals_key)
+                            tr["textposition"] = "auto"
+                        else:
+                            tr.pop("text", None)
+                            tr["textposition"] = "none"
+                    elif tr.get("type") == "scatter":
+                        tr["mode"] = "lines+markers+text" if show_dl else "lines+markers"
+                        if show_dl:
+                            tr["text"] = tr.get("y")
+                            tr["textposition"] = "top center"
+                if opts.get("color") and tr.get("type") != "pie":
+                    hex_c = str(opts["color"])
+                    if isinstance(tr.get("marker"), dict):
+                        tr["marker"]["color"] = hex_c
+                    if isinstance(tr.get("line"), dict):
+                        tr["line"]["color"] = hex_c
+
+        return spec
+
+    @classmethod
     def generate_chart_spec(cls,
                             df: pd.DataFrame,
                             chart_type: str,
@@ -60,15 +188,44 @@ class VisualizationService:
                             top_n: Optional[int] = None,
                             sort_order: Optional[str] = "desc",
                             time_group: Optional[str] = None,
-                            title: Optional[str] = None) -> Dict[str, Any]:
+                            title: Optional[str] = None,
+                            layout_options: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """
         Executes data transformation and outputs complete Plotly JSON spec.
         """
         if df.empty:
-            return {
+            spec = {
                 "data": [],
                 "layout": cls.get_base_layout(title or "No Data Available")
             }
+            return cls._apply_layout_options(spec, chart_type, layout_options)
+
+        spec = cls._build_raw_chart_spec(
+            df=df,
+            chart_type=chart_type,
+            x_col=x_col,
+            y_col=y_col,
+            color_col=color_col,
+            agg=agg,
+            top_n=top_n,
+            sort_order=sort_order,
+            time_group=time_group,
+            title=title,
+        )
+        return cls._apply_layout_options(spec, chart_type.lower(), layout_options)
+
+    @classmethod
+    def _build_raw_chart_spec(cls,
+                              df: pd.DataFrame,
+                              chart_type: str,
+                              x_col: Optional[str],
+                              y_col: Optional[str],
+                              color_col: Optional[str] = None,
+                              agg: str = "sum",
+                              top_n: Optional[int] = None,
+                              sort_order: Optional[str] = "desc",
+                              time_group: Optional[str] = None,
+                              title: Optional[str] = None) -> Dict[str, Any]:
 
         chart_type = chart_type.lower()
         if not title:
@@ -93,7 +250,16 @@ class VisualizationService:
 
         # 2. Aggregations & Slicing
         # Map agg string to pandas agg
-        agg_func = "sum" if agg == "sum" else ("mean" if agg == "avg" else ("count" if agg == "count" else ("min" if agg == "min" else "max")))
+        agg_map = {
+            "sum": "sum",
+            "avg": "mean",
+            "mean": "mean",
+            "count": "count",
+            "min": "min",
+            "max": "max",
+            "median": "median",
+        }
+        agg_func = agg_map.get((agg or "sum").lower(), "sum")
 
         # --- A. BAR / HORIZONTAL BAR CHART ---
         if chart_type in ["bar", "horizontal_bar"]:
@@ -108,7 +274,8 @@ class VisualizationService:
                     grouped = grouped.head(top_n)
 
                 if chart_type == "horizontal_bar":
-                    grouped = grouped.sort_values(by=y_col, ascending=True)  # horizontal bars look natural bottom-to-top
+                    # Plotly draws y[0] at bottom; ascending=True puts largest at top for desc
+                    grouped = grouped.sort_values(by=y_col, ascending=(sort_order != "asc"))
                     trace = {
                         "type": "bar",
                         "x": grouped[y_col].round(2).tolist(),
@@ -131,16 +298,30 @@ class VisualizationService:
                 # Count by category
                 grouped = work_df[plot_x].value_counts().reset_index()
                 grouped.columns = [plot_x, "Count"]
+                if sort_order == "asc":
+                    grouped = grouped.sort_values(by="Count", ascending=True)
                 if top_n:
                     grouped = grouped.head(top_n)
-                trace = {
-                    "type": "bar",
-                    "x": grouped[plot_x].astype(str).tolist(),
-                    "y": grouped["Count"].tolist(),
-                    "marker": {"color": PALETTE[0]},
-                    "hovertemplate": f"{plot_x}: %{{x}}<br>Count: %{{y}}<extra></extra>"
-                }
-                layout = cls.get_base_layout(title, x_title=plot_x, y_title="Count")
+                if chart_type == "horizontal_bar":
+                    grouped = grouped.sort_values(by="Count", ascending=(sort_order != "asc"))
+                    trace = {
+                        "type": "bar",
+                        "x": grouped["Count"].tolist(),
+                        "y": grouped[plot_x].astype(str).tolist(),
+                        "orientation": "h",
+                        "marker": {"color": PALETTE[0]},
+                        "hovertemplate": f"{plot_x}: %{{y}}<br>Count: %{{x}}<extra></extra>"
+                    }
+                    layout = cls.get_base_layout(title, x_title="Count", y_title=plot_x)
+                else:
+                    trace = {
+                        "type": "bar",
+                        "x": grouped[plot_x].astype(str).tolist(),
+                        "y": grouped["Count"].tolist(),
+                        "marker": {"color": PALETTE[0]},
+                        "hovertemplate": f"{plot_x}: %{{x}}<br>Count: %{{y}}<extra></extra>"
+                    }
+                    layout = cls.get_base_layout(title, x_title=plot_x, y_title="Count")
 
             return {"data": [trace], "layout": layout}
 
@@ -163,6 +344,24 @@ class VisualizationService:
                     trace["fillcolor"] = "rgba(79, 70, 229, 0.15)"
                 
                 layout = cls.get_base_layout(title, x_title=plot_x, y_title=f"{agg.title()} of {y_col}")
+                return {"data": [trace], "layout": layout}
+            elif plot_x and plot_x in work_df.columns:
+                grouped = work_df[plot_x].value_counts().reset_index()
+                grouped.columns = [plot_x, "Count"]
+                grouped = grouped.sort_values(by=plot_x)
+                trace = {
+                    "type": "scatter",
+                    "mode": "lines+markers",
+                    "x": grouped[plot_x].astype(str).tolist(),
+                    "y": grouped["Count"].tolist(),
+                    "line": {"color": PALETTE[0], "width": 3, "shape": "spline"},
+                    "marker": {"size": 6, "color": PALETTE[0]},
+                    "hovertemplate": f"{plot_x}: %{{x}}<br>Count: %{{y}}<extra></extra>"
+                }
+                if chart_type == "area":
+                    trace["fill"] = "tozeroy"
+                    trace["fillcolor"] = "rgba(79, 70, 229, 0.15)"
+                layout = cls.get_base_layout(title, x_title=plot_x, y_title="Count")
                 return {"data": [trace], "layout": layout}
 
         # --- C. PIE / DONUT CHART ---

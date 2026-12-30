@@ -1,8 +1,12 @@
-import React, { useState } from 'react';
-import { 
-  Sparkles, Upload, FileSpreadsheet, FileArchive, ArrowRight, 
-  CheckCircle2, Shield, Languages, Mic, BarChart2, AlertCircle 
+import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  FileArchive,
+  FileSpreadsheet,
+  Upload
 } from 'lucide-react';
+import React, { useState } from 'react';
 import { api } from '../services/api';
 import { DashboardState } from '../types/dashboard';
 
@@ -13,7 +17,7 @@ interface WelcomePageProps {
 
 export const WelcomePage: React.FC<WelcomePageProps> = ({ onProjectLoaded, darkMode }) => {
   const [activeTab, setActiveTab] = useState<'new' | 'restore'>('new');
-  const [projectName, setProjectName] = useState('Retail Sales Analytics');
+  const [projectName, setProjectName] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [zipFile, setZipFile] = useState<File | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -49,11 +53,11 @@ export const WelcomePage: React.FC<WelcomePageProps> = ({ onProjectLoaded, darkM
 
       // Fetch the sample file from sample_datasets or static endpoint
       const filename = sampleType === 'csv' ? 'superstore_sales.csv' : 'retail_sales_multisheet.xlsx';
-      
+
       // Let's create dummy blob or fetch from sample datasets via standard fetch
       // In Vite dev, we can fetch from backend static or read via sample data
       const sampleBlobRes = await fetch(`/api/health`);
-      
+
       // To load the sample directly, we can read the file via an input or let user drag and drop
       // Or we can post a special sample dataset trigger!
       // Let's load the sample file from public or fetch it:
@@ -107,50 +111,19 @@ ORD-2024-1008,2024-02-14,North,Punjab,Electronics,Phones,Smart Phone Plus,22000,
 
   return (
     <div className="min-h-screen flex flex-col justify-between py-12 px-4 sm:px-6 lg:px-8 bg-slate-50 dark:bg-slate-950 transition-colors">
-      <div className="max-w-4xl mx-auto w-full">
-        
-        {/* Header Hero */}
-        <div className="text-center mb-10">
-          <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-brand-50 dark:bg-brand-950/60 border border-brand-200 dark:border-brand-800 text-brand-700 dark:text-brand-300 text-xs font-semibold mb-4">
-            <Sparkles className="w-3.5 h-3.5 text-brand-600" />
-            <span>Multilingual Context-Aware Analytics System</span>
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-            Conversational Dashboard Intelligence
-          </h1>
-          <p className="mt-3 text-sm sm:text-base text-slate-600 dark:text-slate-400 max-w-2xl mx-auto">
-            Create, modify, and explore interactive business dashboards using natural speech and text commands in English, Hindi, Marathi, and mixed languages.
-          </p>
-
-          {/* Highlights Badges */}
-          <div className="flex flex-wrap items-center justify-center gap-3 mt-5 text-xs text-slate-600 dark:text-slate-400">
-            <span className="flex items-center space-x-1 bg-white dark:bg-slate-900 px-3 py-1 rounded-full border border-slate-200 dark:border-slate-800 shadow-sm">
-              <Languages className="w-3.5 h-3.5 text-brand-600" />
-              <span>English • हिन्दी • मराठी</span>
-            </span>
-            <span className="flex items-center space-x-1 bg-white dark:bg-slate-900 px-3 py-1 rounded-full border border-slate-200 dark:border-slate-800 shadow-sm">
-              <Mic className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Voice & Text Input</span>
-            </span>
-            <span className="flex items-center space-x-1 bg-white dark:bg-slate-900 px-3 py-1 rounded-full border border-slate-200 dark:border-slate-800 shadow-sm">
-              <Shield className="w-3.5 h-3.5 text-amber-600" />
-              <span>Privacy First • No Permanent DB</span>
-            </span>
-          </div>
-        </div>
+      <div className="max-w-4xl mx-auto w-full my-auto">
 
         {/* Main Card with Tabs */}
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xl overflow-hidden">
-          
+
           {/* Tab Selector */}
           <div className="grid grid-cols-2 border-b border-slate-200 dark:border-slate-800 text-sm font-bold">
             <button
               onClick={() => { setActiveTab('new'); setErrorMessage(null); }}
-              className={`py-4 px-6 flex items-center justify-center space-x-2 transition-colors ${
-                activeTab === 'new'
-                  ? 'border-b-2 border-brand-600 text-brand-600 dark:text-brand-400 bg-brand-50/20 dark:bg-brand-950/10'
-                  : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-              }`}
+              className={`py-4 px-6 flex items-center justify-center space-x-2 transition-colors ${activeTab === 'new'
+                ? 'border-b-2 border-brand-600 text-brand-600 dark:text-brand-400 bg-brand-50/20 dark:bg-brand-950/10'
+                : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                }`}
             >
               <FileSpreadsheet className="w-4 h-4" />
               <span>Option 1: New Project</span>
@@ -158,11 +131,10 @@ ORD-2024-1008,2024-02-14,North,Punjab,Electronics,Phones,Smart Phone Plus,22000,
 
             <button
               onClick={() => { setActiveTab('restore'); setErrorMessage(null); }}
-              className={`py-4 px-6 flex items-center justify-center space-x-2 transition-colors ${
-                activeTab === 'restore'
-                  ? 'border-b-2 border-brand-600 text-brand-600 dark:text-brand-400 bg-brand-50/20 dark:bg-brand-950/10'
-                  : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-              }`}
+              className={`py-4 px-6 flex items-center justify-center space-x-2 transition-colors ${activeTab === 'restore'
+                ? 'border-b-2 border-brand-600 text-brand-600 dark:text-brand-400 bg-brand-50/20 dark:bg-brand-950/10'
+                : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                }`}
             >
               <FileArchive className="w-4 h-4" />
               <span>Option 2: Upload Existing Project</span>
@@ -364,7 +336,6 @@ ORD-2024-1008,2024-02-14,North,Punjab,Electronics,Phones,Smart Phone Plus,22000,
 
       {/* Footer */}
       <footer className="mt-12 text-center text-xs text-slate-400 dark:text-slate-600">
-        B.Tech Computer Science Engineering Final Year Major Project • Multilingual Conversational Dashboard System
       </footer>
     </div>
   );

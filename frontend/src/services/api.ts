@@ -1,4 +1,10 @@
-import { DashboardState, CommandResponse, DatasetMeta, DataTableParams, DataTableResponse } from '../types/dashboard';
+import {
+  DashboardState,
+  CommandResponse,
+  DatasetMeta,
+  SpeechStatusResponse,
+  VoiceDiagnostics,
+} from '../types/dashboard';
 
 const API_BASE = '/api';
 
@@ -36,30 +42,78 @@ export const api = {
     return res.json();
   },
 
-  async switchSheet(sessionId: string, sheetName: string): Promise<{ metadata: DatasetMeta; state: DashboardState }> {
-    const res = await fetch(`${API_BASE}/dataset/sheet`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ session_id: sessionId, sheet_name: sheetName }),
-    });
-    if (!res.ok) throw new Error(await res.text());
-    return res.json();
-  },
-
-  async processCommand(sessionId: string, command: string): Promise<CommandResponse> {
+  async processCommand(
+    sessionId: string,
+    command: string,
+    source: 'text' | 'voice' = 'text',
+    contextOverride?: { selected_chart_id?: string | null }
+  ): Promise<CommandResponse> {
     const res = await fetch(`${API_BASE}/command/process`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ session_id: sessionId, command }),
+      body: JSON.stringify({
+        session_id: sessionId,
+        command,
+        source,
+        context_override: contextOverride,
+      }),
     });
     if (!res.ok) throw new Error(await res.text());
     return res.json();
   },
 
-  async transcribeAudio(audioBlob: Blob): Promise<{ success: boolean; text: string; details: any }> {
+  async getSpeechStatus(): Promise<SpeechStatusResponse> {
+    const res = await fetch(`${API_BASE}/speech/status`);
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  },
+
+  async transcribeAudio(
+    audioBlob: Blob,
+    filename: string = 'recording.webm',
+    language?: string
+  ): Promise<{ success: boolean; text: string; details: any; timings_ms?: Record<string, number> }> {
     const formData = new FormData();
-    formData.append('file', audioBlob, 'recording.wav');
+    formData.append('file', audioBlob, filename);
+    if (language) {
+      formData.append('language', language);
+    }
     const res = await fetch(`${API_BASE}/command/transcribe`, {
+      method: 'POST',
+      body: formData,
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  },
+
+  async executeVoiceAudio(
+    sessionId: string,
+    audioBlob: Blob,
+    filename: string = 'recording.webm',
+    language?: string,
+    autoExecute: boolean = true,
+    selectedChartId?: string | null
+  ): Promise<{
+    success: boolean;
+    transcribed_text: string;
+    details: any;
+    diagnostics?: VoiceDiagnostics;
+    uncertain?: boolean;
+    message?: string;
+    command_response?: CommandResponse | null;
+    timings_ms?: Record<string, number>;
+  }> {
+    const formData = new FormData();
+    formData.append('session_id', sessionId);
+    formData.append('file', audioBlob, filename);
+    if (language) {
+      formData.append('language', language);
+    }
+    formData.append('auto_execute', String(autoExecute));
+    if (selectedChartId) {
+      formData.append('selected_chart_id', selectedChartId);
+    }
+    const res = await fetch(`${API_BASE}/command/voice`, {
       method: 'POST',
       body: formData,
     });
@@ -122,16 +176,6 @@ export const api = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ session_id: sessionId, kpi_id: kpiId }),
-    });
-    if (!res.ok) throw new Error(await res.text());
-    return res.json();
-  },
-
-  async fetchCompleteDataTable(params: DataTableParams): Promise<DataTableResponse> {
-    const res = await fetch(`${API_BASE}/dataset/table`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(params),
     });
     if (!res.ok) throw new Error(await res.text());
     return res.json();

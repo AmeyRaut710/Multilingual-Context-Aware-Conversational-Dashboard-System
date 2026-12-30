@@ -1,7 +1,7 @@
 import React from 'react';
 import { 
-  Sun, Moon, Download, Trash2, Database, Layers, 
-  Sparkles, CheckCircle2, Table as TableIcon 
+  Sun, Moon, Download, Trash2, Database, 
+  Sparkles, CheckCircle2
 } from 'lucide-react';
 import { DashboardState } from '../types/dashboard';
 
@@ -10,10 +10,8 @@ interface NavbarProps {
   darkMode: boolean;
   onToggleTheme: () => void;
   onOpenDatasetInfo: () => void;
-  onOpenCompleteTable: () => void;
   onOpenExport: () => void;
   onClearWorkspace: () => void;
-  onSwitchSheet: (sheetName: string) => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -21,10 +19,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   darkMode,
   onToggleTheme,
   onOpenDatasetInfo,
-  onOpenCompleteTable,
   onOpenExport,
   onClearWorkspace,
-  onSwitchSheet,
 }) => {
   const meta = state.dataset_meta;
 
@@ -52,7 +48,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
 
-        {/* Middle: Dataset Info, View Complete Data & Sheet Selector */}
+        {/* Middle: Dataset Info */}
         {meta && (
           <div className="hidden md:flex items-center space-x-2.5">
             <button
@@ -65,34 +61,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span className="text-slate-400 dark:text-slate-500">|</span>
               <span className="font-semibold">{meta.total_rows.toLocaleString()} rows</span>
             </button>
-
-            {/* Clearly Visible View Complete Data Button */}
-            <button
-              onClick={onOpenCompleteTable}
-              className="flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/70 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-brand-700 dark:text-brand-300 font-bold text-xs border border-brand-200 dark:border-brand-800 transition-colors shadow-sm"
-              title="View all rows and all columns in full-screen table view with search, pagination & sorting"
-            >
-              <TableIcon className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />
-              <span>View Complete Data</span>
-            </button>
-
-            {meta.sheet_names && meta.sheet_names.length > 1 && (
-              <div className="flex items-center space-x-1.5 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700">
-                <Layers className="w-3.5 h-3.5 text-slate-500" />
-                <span className="text-xs text-slate-500">Sheet:</span>
-                <select
-                  value={meta.active_sheet || meta.sheet_names[0]}
-                  onChange={(e) => onSwitchSheet(e.target.value)}
-                  className="bg-transparent text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-none cursor-pointer"
-                >
-                  {meta.sheet_names.map((name) => (
-                    <option key={name} value={name} className="dark:bg-slate-900">
-                      {name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
           </div>
         )}
 

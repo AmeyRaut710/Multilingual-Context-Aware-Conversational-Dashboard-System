@@ -79,6 +79,7 @@ class SessionData:
             filters=self.filters,
             selected_chart_id=self.selected_chart_id,
             last_modified_chart_id=self.last_modified_chart_id,
+            pending_clarification=self.pending_clarification,
             command_history=self.command_history
         )
 

@@ -26,17 +26,21 @@ class DatasetMeta(BaseModel):
 class ChartConfig(BaseModel):
     id: str
     title: str
+    custom_title: bool = False
     chart_type: str  # bar, horizontal_bar, line, pie, donut, scatter, histogram, area, box, heatmap, stacked_bar, grouped_bar
     x_col: Optional[str] = None
     y_col: Optional[str] = None
     color_col: Optional[str] = None
-    agg: Optional[str] = "sum"  # sum, avg, count, min, max
+    agg: Optional[str] = "sum"  # sum, avg, count, min, max, median
     top_n: Optional[int] = None
     sort_order: Optional[str] = "desc"  # asc, desc
     time_group: Optional[str] = None  # month, quarter, year, day
+    orientation: str = "vertical"  # vertical, horizontal
     filter_conditions: List[Dict[str, Any]] = []
     plotly_spec: Dict[str, Any] = {}
     width: str = "half"  # half, full
+    height: Optional[int] = None
+    layout_options: Dict[str, Any] = {}
     created_at: str = Field(default_factory=lambda: datetime.utcnow().isoformat())
 
 class KPIConfig(BaseModel):
@@ -68,6 +72,7 @@ class DashboardState(BaseModel):
     filters: List[FilterItem] = []
     selected_chart_id: Optional[str] = None
     last_modified_chart_id: Optional[str] = None
+    pending_clarification: Optional["ClarificationQuestion"] = None
     command_history: List[Dict[str, Any]] = []
 
 class ClarificationQuestion(BaseModel):
@@ -80,25 +85,26 @@ class ClarificationQuestion(BaseModel):
 class CommandRequest(BaseModel):
     session_id: str
     command: str
+    source: str = "text"  # "text" or "voice"
     context_override: Optional[Dict[str, Any]] = None
 
 class CommandResponse(BaseModel):
     success: bool
     detected_language: str  # English, Hindi, Marathi, Hinglish, Marathi-English
     intent: str
+    normalized_command: Optional[str] = None
     message: str
+    tts_summary: Optional[str] = None
+    source: str = "text"
     entities: Dict[str, Any] = {}
     requires_clarification: bool = False
     clarification: Optional[ClarificationQuestion] = None
     updated_state: Optional[DashboardState] = None
     error_details: Optional[str] = None
+    timings_ms: Optional[Dict[str, float]] = None
 
 class NewProjectRequest(BaseModel):
     project_name: str = "Untitled Project"
-
-class SelectSheetRequest(BaseModel):
-    session_id: str
-    sheet_name: str
 
 class FilterUpdateRequest(BaseModel):
     session_id: str
@@ -108,30 +114,6 @@ class FilterUpdateRequest(BaseModel):
 class ClearFilterRequest(BaseModel):
     session_id: str
     column: Optional[str] = None  # None clears all filters
-
-class DataTableRequest(BaseModel):
-    session_id: str
-    page: int = 1
-    page_size: int = 100  # 25, 50, 100, 250
-    search: Optional[str] = None
-    sort_by: Optional[str] = None
-    sort_order: Optional[str] = "asc"  # asc, desc
-    column_filters: Optional[Dict[str, str]] = None
-    use_dashboard_filters: bool = True
-
-class DataTableResponse(BaseModel):
-    success: bool
-    total_rows: int
-    total_columns: int
-    filtered_rows: int
-    total_pages: int
-    current_page: int
-    page_size: int
-    start_row: int
-    end_row: int
-    columns: List[str]
-    columns_meta: List[ColumnMeta] = []
-    rows: List[Dict[str, Any]]
 
 
 class ChartUpdateRequest(BaseModel):

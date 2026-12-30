@@ -3,6 +3,8 @@ __pycache__/
 *.py[cod]
 *$py.class
 *.so
+*.log
+backend/voice_assistant.log
 .Python
 env/
 venv/
@@ -31,7 +33,11 @@ desktop.ini
 
 # Environment
 .env
-.env.local
+.env.*
+backend/.env
+backend/.env.*
+!.env.example
+!backend/.env.example
 
 # IDE
 .vscode/

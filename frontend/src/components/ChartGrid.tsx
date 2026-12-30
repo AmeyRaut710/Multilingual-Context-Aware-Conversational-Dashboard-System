@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { AnimatePresence } from 'framer-motion';
 import { ChartConfig } from '../types/dashboard';
 import { ChartCard } from './ChartCard';
 import { BarChart3, Sparkles } from 'lucide-react';
@@ -24,7 +25,20 @@ export const ChartGrid: React.FC<ChartGridProps> = ({
   onToggleWidth,
   onSuggestedCommand,
 }) => {
-  if (charts.length === 0) {
+  // Suppress initial entrance only for pre-loaded charts when opening an existing saved project
+  const initialRestoredIdsRef = useRef<Set<string>>(new Set(charts.map((c) => c.id)));
+  const [keepGridMounted, setKeepGridMounted] = useState<boolean>(charts.length > 0);
+
+  useEffect(() => {
+    if (charts.length > 0) {
+      setKeepGridMounted(true);
+      return;
+    }
+    const t = window.setTimeout(() => setKeepGridMounted(false), 240);
+    return () => window.clearTimeout(t);
+  }, [charts.length]);
+
+  if (!keepGridMounted && charts.length === 0) {
     return (
       <div className="bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-800 rounded-2xl p-12 text-center shadow-sm">
         <div className="w-14 h-14 mx-auto rounded-2xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 flex items-center justify-center mb-4">
@@ -68,19 +82,21 @@ export const ChartGrid: React.FC<ChartGridProps> = ({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-      {charts.map((chart) => (
-        <ChartCard
-          key={chart.id}
-          chart={chart}
-          isSelected={chart.id === selectedChartId}
-          darkMode={darkMode}
-          onSelect={onSelectChart}
-          onDelete={onDeleteChart}
-          onUpdateType={onUpdateChartType}
-          onToggleWidth={onToggleWidth}
-        />
-      ))}
+      <AnimatePresence>
+        {charts.map((chart) => (
+          <ChartCard
+            key={chart.id}
+            chart={chart}
+            isSelected={chart.id === selectedChartId}
+            darkMode={darkMode}
+            suppressInitialEnter={initialRestoredIdsRef.current.has(chart.id)}
+            onSelect={onSelectChart}
+            onDelete={onDeleteChart}
+            onUpdateType={onUpdateChartType}
+            onToggleWidth={onToggleWidth}
+          />
+        ))}
+      </AnimatePresence>
     </div>
   );
 };
-

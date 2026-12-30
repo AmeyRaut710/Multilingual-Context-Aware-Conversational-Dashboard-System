@@ -3,14 +3,23 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
+import threading
 from app.api.endpoints import router as api_router
+from app.routes.voice import router as voice_router
 from app.core.config import settings
+from app.services.speech_service import speech_service
 
 app = FastAPI(
     title=settings.APP_NAME,
     version=settings.VERSION,
     description="Multilingual Context-Aware Conversational Dashboard Generation and Modification System"
 )
+
+
+@app.on_event("startup")
+def preload_cached_speech_model():
+    # Preload cached Whisper weights in background so the first voice command is fast
+    threading.Thread(target=speech_service.preload_if_cached, daemon=True).start()
 
 # Enable CORS for frontend development
 app.add_middleware(
@@ -23,6 +32,7 @@ app.add_middleware(
 
 # Mount API endpoints first
 app.include_router(api_router)
+app.include_router(voice_router)
 
 # Mount static directory for Plotly assets
 static_dir = os.path.join(os.path.dirname(__file__), "static")
@@ -55,7 +65,10 @@ if os.path.exists(dist_dir):
         file_path = os.path.join(dist_dir, full_path)
         if os.path.exists(file_path) and os.path.isfile(file_path):
             return FileResponse(file_path)
-        return FileResponse(os.path.join(dist_dir, "index.html"))
+        return FileResponse(
+            os.path.join(dist_dir, "index.html"),
+            headers={"Cache-Control": "no-store, no-cache, must-revalidate"},
+        )
 else:
     @app.get("/")
     def root():
@@ -68,4 +81,4 @@ else:
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("app.main:app", host="127.0.0.1", port=8000, reload=True)
+    uvicorn.run("app.main:app", host="127.0.0.1", port=8000, reload=False)

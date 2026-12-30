@@ -1,21 +1,17 @@
 import React, { useState } from 'react';
 import { DatasetMeta } from '../types/dashboard';
-import { X, Database, FileSpreadsheet, AlertTriangle, Layers, Hash, Calendar, Tag, Table as TableIcon } from 'lucide-react';
+import { X, Database, Hash, Calendar, Tag } from 'lucide-react';
 
 interface DatasetInfoModalProps {
   isOpen: boolean;
   onClose: () => void;
   metadata?: DatasetMeta;
-  onSwitchSheet: (sheetName: string) => void;
-  onOpenCompleteTable?: () => void;
 }
 
 export const DatasetInfoModal: React.FC<DatasetInfoModalProps> = ({
   isOpen,
   onClose,
   metadata,
-  onSwitchSheet,
-  onOpenCompleteTable,
 }) => {
   const [activeTab, setActiveTab] = useState<'preview' | 'schema' | 'stats'>('preview');
 
@@ -51,29 +47,6 @@ export const DatasetInfoModal: React.FC<DatasetInfoModalProps> = ({
             <X className="w-5 h-5" />
           </button>
         </div>
-
-        {/* Worksheet Selector if XLSX */}
-        {metadata.sheet_names && metadata.sheet_names.length > 1 && (
-          <div className="px-5 py-2.5 bg-slate-50 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800 flex items-center space-x-2 text-xs">
-            <Layers className="w-4 h-4 text-brand-600" />
-            <span className="font-semibold text-slate-600 dark:text-slate-300">Select Worksheet:</span>
-            <div className="flex gap-1.5 overflow-x-auto">
-              {metadata.sheet_names.map((s) => (
-                <button
-                  key={s}
-                  onClick={() => onSwitchSheet(s)}
-                  className={`px-3 py-1 rounded-lg font-medium transition-colors ${
-                    metadata.active_sheet === s
-                      ? 'bg-brand-600 text-white shadow-sm'
-                      : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100'
-                  }`}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
 
         {/* Tabs */}
         <div className="flex border-b border-slate-200 dark:border-slate-800 px-5 text-xs font-semibold">
@@ -169,21 +142,7 @@ export const DatasetInfoModal: React.FC<DatasetInfoModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="p-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div>
-            {onOpenCompleteTable && (
-              <button
-                onClick={() => {
-                  onClose();
-                  onOpenCompleteTable();
-                }}
-                className="flex items-center space-x-1.5 px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-md shadow-brand-600/30 transition-all"
-              >
-                <TableIcon className="w-4 h-4" />
-                <span>View Complete Dataset Table ({metadata.total_rows.toLocaleString()} Rows)</span>
-              </button>
-            )}
-          </div>
+        <div className="p-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end">
           <button
             onClick={onClose}
             className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold hover:opacity-90 transition-opacity"

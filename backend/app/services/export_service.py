@@ -104,11 +104,6 @@ class ExportService:
 
                 dataset_service.process_file_bytes(ds_bytes, ds_filename, session)
 
-                # Switch worksheet if applicable
-                target_sheet = meta_data.get("active_sheet")
-                if target_sheet and session.excel_sheets and target_sheet in session.excel_sheets:
-                    dataset_service.switch_sheet(session, target_sheet)
-
                 # Read dashboard config
                 cfg_data = json.loads(zf.read("dashboard_config.json").decode("utf-8"))
 

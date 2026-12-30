@@ -2,17 +2,19 @@ from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Query, Res
 from fastapi.responses import JSONResponse, Response
 from typing import Optional, List, Any
 import json
+import time
 from app.models.schemas import (
     DashboardState, CommandRequest, CommandResponse, NewProjectRequest,
-    SelectSheetRequest, FilterUpdateRequest, ClearFilterRequest,
-    ChartUpdateRequest, ChartDeleteRequest, KPIDeleteRequest,
-    DataTableRequest, DataTableResponse
+    FilterUpdateRequest, ClearFilterRequest,
+    ChartUpdateRequest, ChartDeleteRequest, KPIDeleteRequest
 )
 from app.services.session_service import session_manager
 from app.services.dataset_service import dataset_service
 from app.services.dashboard_service import dashboard_service
 from app.services.export_service import export_service
-from app.services.speech_service import speech_service
+from app.services.speech_service import speech_service, voice_logger
+from app.services.gemini_transcription import gemini_transcription_service
+from app.routes.voice import handle_transcribe_request, handle_voice_command_request
 
 router = APIRouter(prefix="/api")
 
@@ -23,6 +25,10 @@ def health_check():
 @router.get("/speech/status")
 def speech_status():
     return speech_service.get_status()
+
+@router.get("/speech/test-gemini")
+def speech_test_gemini():
+    return gemini_transcription_service.test_connection()
 
 @router.post("/project/new")
 def new_project(req: NewProjectRequest):
@@ -83,23 +89,6 @@ async def upload_dataset(
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Failed to process file: {str(e)}")
 
-@router.post("/dataset/sheet")
-def select_sheet(req: SelectSheetRequest):
-    session = session_manager.get_session(req.session_id)
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found.")
-    
-    try:
-        meta = dataset_service.switch_sheet(session, req.sheet_name)
-        return {
-            "success": True,
-            "message": f"Switched to worksheet '{req.sheet_name}'.",
-            "metadata": meta,
-            "state": session.to_dashboard_state()
-        }
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
-
 @router.get("/dataset/preview")
 def get_preview(session_id: str = Query(...)):
     session = session_manager.get_session(session_id)
@@ -114,78 +103,40 @@ def get_columns(session_id: str = Query(...)):
         raise HTTPException(status_code=404, detail="No dataset uploaded.")
     return {"columns": session.dataset_meta.columns}
 
-@router.post("/dataset/table", response_model=DataTableResponse)
-def get_dataset_table(req: DataTableRequest):
-    session = session_manager.get_session(req.session_id)
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found.")
-    try:
-        return dataset_service.get_paginated_table(
-            session=session,
-            page=req.page,
-            page_size=req.page_size,
-            search=req.search,
-            sort_by=req.sort_by,
-            sort_order=req.sort_order,
-            column_filters=req.column_filters,
-            use_dashboard_filters=req.use_dashboard_filters
-        )
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
-
-@router.get("/dataset/table", response_model=DataTableResponse)
-def get_dataset_table_query(
-    session_id: str = Query(...),
-    page: int = Query(1),
-    page_size: int = Query(100),
-    search: Optional[str] = Query(None),
-    sort_by: Optional[str] = Query(None),
-    sort_order: Optional[str] = Query("asc"),
-    column_filters: Optional[str] = Query(None),  # JSON string
-    use_dashboard_filters: bool = Query(True)
-):
-    session = session_manager.get_session(session_id)
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found.")
-    
-    parsed_filters = None
-    if column_filters:
-        try:
-            parsed_filters = json.loads(column_filters)
-        except Exception:
-            pass
-
-    try:
-        return dataset_service.get_paginated_table(
-            session=session,
-            page=page,
-            page_size=page_size,
-            search=search,
-            sort_by=sort_by,
-            sort_order=sort_order,
-            column_filters=parsed_filters,
-            use_dashboard_filters=use_dashboard_filters
-        )
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
-
 @router.post("/command/process", response_model=CommandResponse)
 def process_command(req: CommandRequest):
     session = session_manager.get_session(req.session_id)
     if not session:
         raise HTTPException(status_code=404, detail="Session not found.")
     
-    return dashboard_service.process_command(session, req.command)
+    return dashboard_service.process_command(
+        session, req.command, source=req.source, context_override=req.context_override
+    )
 
 @router.post("/command/transcribe")
-async def transcribe_audio(file: UploadFile = File(...)):
-    contents = await file.read()
-    success, text, details = speech_service.transcribe_audio_bytes(contents, file.filename or "audio.wav")
-    return {
-        "success": success,
-        "text": text,
-        "details": details
-    }
+async def transcribe_audio(
+    file: UploadFile = File(...),
+    language: Optional[str] = Form(None),
+    session_id: Optional[str] = Form(None),
+):
+    return await handle_transcribe_request(file=file, language=language, session_id=session_id)
+
+
+@router.post("/command/voice")
+async def process_voice_audio(
+    session_id: str = Form(...),
+    file: UploadFile = File(...),
+    language: Optional[str] = Form(None),
+    auto_execute: bool = Form(True),
+    selected_chart_id: Optional[str] = Form(None),
+):
+    return await handle_voice_command_request(
+        session_id=session_id,
+        file=file,
+        language=language,
+        auto_execute=auto_execute,
+        selected_chart_id=selected_chart_id,
+    )
 
 @router.post("/dashboard/chart/create")
 def manual_create_chart(

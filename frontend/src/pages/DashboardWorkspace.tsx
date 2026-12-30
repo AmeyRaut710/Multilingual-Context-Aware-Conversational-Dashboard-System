@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import { DashboardState, CommandResponse } from '../types/dashboard';
 import { Navbar } from '../components/Navbar';
 import { KPISection } from '../components/KPISection';
@@ -7,7 +7,6 @@ import { ChartGrid } from '../components/ChartGrid';
 import { ChatAssistant } from '../components/ChatAssistant';
 import { DatasetInfoModal } from '../components/DatasetInfoModal';
 import { ExportModal } from '../components/ExportModal';
-import { CompleteDataTableModal } from '../components/CompleteDataTableModal';
 import { api } from '../services/api';
 import { Sparkles, CheckCircle2, AlertCircle } from 'lucide-react';
 
@@ -27,22 +26,23 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
   const [state, setState] = useState<DashboardState>(initialState);
   const [isLoadingCommand, setIsLoadingCommand] = useState(false);
   const [isDatasetInfoOpen, setIsDatasetInfoOpen] = useState(false);
-  const [isCompleteTableOpen, setIsCompleteTableOpen] = useState(false);
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<{ text: string; type: 'success' | 'error' | 'info' } | null>(null);
 
-  const showToast = (text: string, type: 'success' | 'error' | 'info' = 'info') => {
+  const showToast = useCallback((text: string, type: 'success' | 'error' | 'info' = 'info') => {
     setToastMessage({ text, type });
     setTimeout(() => {
       setToastMessage(null);
     }, 4500);
-  };
+  }, []);
 
-  // 1. Process Natural Language Command
-  const handleSendCommand = async (command: string) => {
+  // 1. Process Natural Language Command (Shared pipeline for both text and voice)
+  const handleSendCommand = async (command: string, source: 'text' | 'voice' = 'text') => {
     setIsLoadingCommand(true);
     try {
-      const res: CommandResponse = await api.processCommand(state.session_id, command);
+      const res: CommandResponse = await api.processCommand(state.session_id, command, source, {
+        selected_chart_id: state.selected_chart_id ?? null,
+      });
       
       if (res.updated_state) {
         setState(res.updated_state);
@@ -64,13 +64,57 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
     }
   };
 
-  // 2. Resolve Clarification Option Click
-  const handleResolveClarification = async (answer: string) => {
-    await handleSendCommand(answer);
+  // 1b. Single-round-trip Voice Audio -> ASR -> Intent -> Dashboard Execution
+  const handleVoiceAudio = async (
+    audioBlob: Blob,
+    filename: string,
+    language: string
+  ) => {
+    setIsLoadingCommand(true);
+    try {
+      const res = await api.executeVoiceAudio(
+        state.session_id,
+        audioBlob,
+        filename,
+        language,
+        true,
+        state.selected_chart_id ?? null
+      );
+      const cmdRes = res.command_response;
+      if (cmdRes?.updated_state) {
+        setState(cmdRes.updated_state);
+      }
+      if (cmdRes) {
+        if (cmdRes.success) {
+          showToast(
+            `[${cmdRes.detected_language}] ${cmdRes.message}`,
+            cmdRes.requires_clarification ? 'info' : 'success'
+          );
+        } else {
+          showToast(cmdRes.message || 'Voice command execution failed', 'error');
+        }
+      } else if (!res.success) {
+        showToast(res.details?.message || res.message || 'Transcription failed', 'error');
+      }
+      return res;
+    } catch (err: any) {
+      showToast(err.message || 'Error processing voice command', 'error');
+      throw err;
+    } finally {
+      setIsLoadingCommand(false);
+    }
   };
 
-  // 3. Filter changes
-  const handleApplyFilter = async (column: string, value: any) => {
+  // 2. Resolve Clarification Option Click
+  const handleResolveClarification = async (answer: string, sourceOverride?: 'text' | 'voice') => {
+    const lastTurn = state.command_history[state.command_history.length - 1];
+    const source: 'text' | 'voice' =
+      sourceOverride || (lastTurn?.source === 'voice' ? 'voice' : 'text');
+    return handleSendCommand(answer, source);
+  };
+
+  // 3. Filter changes (stable callbacks so memoized slicers/charts don't spuriously re-render)
+  const handleApplyFilter = useCallback(async (column: string, value: any) => {
     try {
       const res = await api.applyFilter(state.session_id, column, value);
       setState(res.state);
@@ -78,9 +122,9 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
     } catch (err: any) {
       showToast(err.message || 'Failed to apply filter', 'error');
     }
-  };
+  }, [state.session_id, showToast]);
 
-  const handleClearFilter = async (column?: string) => {
+  const handleClearFilter = useCallback(async (column?: string) => {
     try {
       const res = await api.clearFilter(state.session_id, column);
       setState(res.state);
@@ -88,9 +132,9 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
     } catch (err: any) {
       showToast(err.message || 'Failed to reset filters', 'error');
     }
-  };
+  }, [state.session_id, showToast]);
 
-  const handleRemoveSlicer = async (column: string) => {
+  const handleRemoveSlicer = useCallback(async (column: string) => {
     try {
       const res = await api.removeSlicer(state.session_id, column);
       setState(res.state);
@@ -98,17 +142,17 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
     } catch (err: any) {
       showToast(err.message || 'Failed to remove slicer', 'error');
     }
-  };
+  }, [state.session_id, showToast]);
 
   // 4. Chart Management
-  const handleSelectChart = (chartId: string) => {
+  const handleSelectChart = useCallback((chartId: string) => {
     setState((prev) => ({
       ...prev,
       selected_chart_id: chartId === prev.selected_chart_id ? undefined : chartId,
     }));
-  };
+  }, []);
 
-  const handleDeleteChart = async (chartId: string) => {
+  const handleDeleteChart = useCallback(async (chartId: string) => {
     try {
       const res = await api.deleteChart(state.session_id, chartId);
       setState(res.state);
@@ -116,9 +160,9 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
     } catch (err: any) {
       showToast(err.message || 'Failed to delete chart', 'error');
     }
-  };
+  }, [state.session_id, showToast]);
 
-  const handleUpdateChartType = async (chartId: string, newType: string) => {
+  const handleUpdateChartType = useCallback(async (chartId: string, newType: string) => {
     try {
       const res = await api.updateChart(state.session_id, chartId, { chart_type: newType });
       setState(res.state);
@@ -126,19 +170,19 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
     } catch (err: any) {
       showToast(err.message || 'Failed to update chart', 'error');
     }
-  };
+  }, [state.session_id, showToast]);
 
-  const handleToggleWidth = (chartId: string) => {
+  const handleToggleWidth = useCallback((chartId: string) => {
     setState((prev) => ({
       ...prev,
       charts: prev.charts.map((c) =>
         c.id === chartId ? { ...c, width: c.width === 'full' ? 'half' : 'full' } : c
       ),
     }));
-  };
+  }, []);
 
   // 5. KPI Management
-  const handleDeleteKPI = async (kpiId: string) => {
+  const handleDeleteKPI = useCallback(async (kpiId: string) => {
     try {
       const res = await api.deleteKPI(state.session_id, kpiId);
       setState(res.state);
@@ -146,24 +190,13 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
     } catch (err: any) {
       showToast(err.message || 'Failed to delete KPI', 'error');
     }
-  };
+  }, [state.session_id, showToast]);
 
   const handleQuickKPI = async (metric: string, agg: string) => {
     await handleSendCommand(`Calculate ${agg} of ${metric}`);
   };
 
-  // 6. Worksheet Switch
-  const handleSwitchSheet = async (sheetName: string) => {
-    try {
-      const res = await api.switchSheet(state.session_id, sheetName);
-      setState(res.state);
-      showToast(`Switched to sheet ${sheetName}`, 'success');
-    } catch (err: any) {
-      showToast(err.message || 'Failed to switch sheet', 'error');
-    }
-  };
-
-  // 7. Clear Workspace
+  // 6. Clear Workspace
   const handleClearWorkspace = async () => {
     if (window.confirm('Are you sure you want to clear this workspace? All temporary charts, KPIs, and uploaded data will be deleted.')) {
       try {
@@ -187,19 +220,16 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
         darkMode={darkMode}
         onToggleTheme={onToggleTheme}
         onOpenDatasetInfo={() => setIsDatasetInfoOpen(true)}
-        onOpenCompleteTable={() => setIsCompleteTableOpen(true)}
         onOpenExport={() => setIsExportOpen(true)}
         onClearWorkspace={handleClearWorkspace}
-        onSwitchSheet={handleSwitchSheet}
       />
 
       {/* Main Container */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 w-full space-y-6 flex-1">
-        
         {/* Toast Notification Banner */}
         {toastMessage && (
           <div
-            className={`p-3.5 rounded-xl border text-xs font-medium flex items-center justify-between shadow-sm animate-fadeIn ${
+            className={`p-3.5 rounded-xl border text-xs font-medium flex items-center justify-between shadow-sm ${
               toastMessage.type === 'error'
                 ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300'
                 : toastMessage.type === 'success'
@@ -252,14 +282,15 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
           onToggleWidth={handleToggleWidth}
           onSuggestedCommand={handleSendCommand}
         />
-
       </main>
 
       {/* Floating Multilingual AI Chat Assistant */}
       <ChatAssistant
         onSendCommand={handleSendCommand}
+        onVoiceAudio={handleVoiceAudio}
         isLoading={isLoadingCommand}
         history={state.command_history}
+        pendingClarification={state.pending_clarification || undefined}
         onResolveClarification={handleResolveClarification}
       />
 
@@ -268,17 +299,6 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
         isOpen={isDatasetInfoOpen}
         onClose={() => setIsDatasetInfoOpen(false)}
         metadata={state.dataset_meta}
-        onSwitchSheet={handleSwitchSheet}
-        onOpenCompleteTable={() => setIsCompleteTableOpen(true)}
-      />
-
-      {/* Complete Dataset Full-Screen Table Modal */}
-      <CompleteDataTableModal
-        isOpen={isCompleteTableOpen}
-        onClose={() => setIsCompleteTableOpen(false)}
-        sessionId={state.session_id}
-        filename={state.dataset_meta?.filename}
-        activeSheet={state.dataset_meta?.active_sheet}
       />
 
       {/* Export Options Modal */}
